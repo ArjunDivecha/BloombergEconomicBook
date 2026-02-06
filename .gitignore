@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Large generated backtest/cache artifacts
+outputs_backtest_*/cache/
+outputs_backtest_pit_*/cache/
+outputs_multi/
+
+# Keep selected output CSV/PNG if desired, but ignore generic temp exports
+*.tmp

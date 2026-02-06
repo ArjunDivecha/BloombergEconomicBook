@@ -1,0 +1,32 @@
+{
+  "common_equity": {
+    "concept": "common_equity",
+    "mnemonic": "TOT_COMMON_EQY",
+    "description": "Total Common Equity",
+    "source": "preferred"
+  },
+  "repurchase": {
+    "concept": "repurchase",
+    "mnemonic": "CF_PURCHSE_OF_COMMN_STOCK",
+    "description": "Purchase Of Common Stock",
+    "source": "preferred"
+  },
+  "issuance": {
+    "concept": "issuance",
+    "mnemonic": "CF_ISSUE_COM_STOCK",
+    "description": "Issuance of Common Stocks",
+    "source": "preferred"
+  },
+  "rd": {
+    "concept": "rd",
+    "mnemonic": "IS_RD_EXPEND",
+    "description": "R&D Expense",
+    "source": "preferred"
+  },
+  "shares": {
+    "concept": "shares",
+    "mnemonic": "BS_SH_OUT",
+    "description": "Shares Outstanding",
+    "source": "preferred"
+  }
+}

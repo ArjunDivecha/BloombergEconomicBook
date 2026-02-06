@@ -1,0 +1,11 @@
+{
+  "start_year": 2000,
+  "end_year": 2025,
+  "cheap_frac": 0.5,
+  "rd_life": 5,
+  "universe_mode": "pit_csv",
+  "pit_membership_csv": "outputs/r1000_pit_membership_2000_2025.csv",
+  "universe_size": 1200,
+  "failures": 10,
+  "note": "If universe_mode=current_riy_snapshot, backtest has survivorship bias."
+}
