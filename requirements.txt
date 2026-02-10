@@ -1,0 +1,19 @@
+# Bloomberg Economic Book Value - Python Dependencies
+# Dependencies:
+#  - blpapi Installation requires Bloomberg Terminal access and is not available on PyPI.
+#    Refer to https://r.search.bloomberg.com/blpapi for installation instructions.
+#    Common installation: pip install --index-url https://blpapi.bloomberg.com/pypi/simple blpapi
+
+# Core Dependencies
+pandas>=2.0.0,<3.0.0
+numpy>=1.24.0,<2.0.0
+matplotlib>=3.7.0,<4.0.0
+
+# Optional Data Validation (if moving to production)
+# pandera>=0.15.0
+
+# Optional Testing
+# pytest>=7.0.0
+
+# Note: blpapi version should be matched to your Bloomberg terminal
+# Check with Bloomberg for compatible versions.
