@@ -9,3 +9,4 @@ outputs_multi/
 
 # Keep selected output CSV/PNG if desired, but ignore generic temp exports
 *.tmp
+runs/
