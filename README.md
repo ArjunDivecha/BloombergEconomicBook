@@ -4,6 +4,41 @@ Construct an *economic* version of book value from Bloomberg fundamentals, turn 
 
 This repo implements **one specific definition** of “economic book value” (EBV): book equity adjusted for (1) buybacks/issuance and (2) capitalized R&D. It is best thought of as an *intangibles-adjusted, buyback-neutral equity base*.
 
+## Latest result: point-in-time decile study on the Global Data Mart (2026-10-16)
+
+**This supersedes the old Bloomberg backtest's 12.8% headline. That backtest used fundamentals with no
+reporting lag; do not cite it.** The clean re-run uses the Global Data Mart's point-in-time economic book
+(v2.2), in which each filing is used only after it was available:
+- Script: `scripts/gdm_econ_book_deciles.py`.
+- Universe: Russell 3000 point-in-time members, one share class per company, 2000-02 to 2026-06.
+- Returns: gross, including delisting losses.
+- Benchmark: the whole universe with the same weighting.
+
+The GDM definition of economic book also adds back cumulative dividends, which this repo's original
+definition does not.
+
+In Russell 3000 ex financials, equal-weighted, economic book is a clearly better value signal than plain book:
+
+| Signal | Cheapest decile vs universe, % a year | Cheapest minus dearest, % a year (t) |
+|---|---|---|
+| Shiller (10-year, inflation-adjusted) economic book / market | +5.8 | +11.0 (2.1) |
+| Spot economic book / market (all payout years) | +6.3 | +11.6 (2.2) |
+| Plain book / market | +3.7 | +7.3 (1.3) |
+
+Cap-weighted it is weak: the spread is about +2.5% a year (t 0.5). Most of the edge came before 2017.
+Since then the equal-weighted spread is about +2% to +3% a year. Cap-weighted, it lost about 13% a year,
+because the most expensive large caps did best.
+
+Both versions are published to the mart's stock alpha library as `price_to_econ_book` and
+`shiller_price_to_econ_book`: a monthly cheapness rank where 1 = cheapest, 2000-01 to 2026-06, read with
+`gdm.alphas.load`.
+
+Runs (in `runs/`, git-ignored):
+- `20261016_232136_gdm_econ_book_deciles_v22/`: current, including the inflation-adjusted Shiller signal.
+- `20261016_204534_gdm_econ_book_deciles/`: first run, nominal signals.
+- `20261016_204348_gdm_econ_book_deciles_FAILED_gate/`: the 1996 start was refused by the mart's survivorship
+  gate. The vintage is complete only from 2000.
+
 ## What “Economic Book” Means In This Repo
 
 ### Definition
