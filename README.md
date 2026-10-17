@@ -4,6 +4,28 @@ Construct an *economic* version of book value from Bloomberg fundamentals, turn 
 
 This repo implements **one specific definition** of “economic book value” (EBV): book equity adjusted for (1) buybacks/issuance and (2) capitalized R&D. It is best thought of as an *intangibles-adjusted, buyback-neutral equity base*.
 
+## Growth credit on the Shiller economic book (2026-10-17): no improvement
+
+Arjun's idea: credit steady growers by fitting a line through the last ten years of (real) economic book and adding
+R2 x slope as growth. Script `scripts/gdm_econ_book_growth_credit.py`, run
+`runs/20261017_010506_gdm_econ_book_growth_credit/`. Credited book = Shiller economic book x exp(H x clip(R2 x slope, +/-30%)),
+H = 2.5 / 5 (headline) / 10 years, declared before results; stocks without ten clean annual filings get no credit.
+
+- **Headline (H = 5), Russell 3000 ex financials, 2000-02..2026-06:** the cheapest decile earns +6.0%/yr over the
+  universe equal-weighted against +5.8% for plain Shiller (difference +0.2%/yr, t 0.2). Cap-weighted it is worse:
+  +2.6% against +4.5% (difference -1.9%/yr, t -0.9).
+- **R2 does nothing.** The slope-only version ranks stocks 0.994 alike and performs the same, because R2 is high for
+  almost every company with real growth (median 0.93 among names growing over 5% a year); it only bites on flat ones.
+- **The credit alone is weakly negative.** Steadiest growers minus least steady: -3.3%/yr equal-weighted, rank IC 0.003.
+  Rank correlation with the library's Quality factor 0.31, so it is not Quality relabelled.
+- **One real gain:** monthly rank IC rises from 0.014 to 0.019 (difference t 3.2), so the credit improves the ordering
+  of the middle of the cross-section, but not the cheapest decile where a portfolio would sit.
+- H = 2.5 was the best variant (+0.7%/yr equal-weighted, t 1.7); picked after seeing results, so not adopted.
+- The Growth session tested the same fit per share as a standalone growth signal (Growth Strategy Research
+  `runs/20261017_005050_econ_book_quality_growth`) and also found no decile pattern.
+
+Verdict: keep Shiller Price to Econ Book as is; no third factor.
+
 ## Latest result: point-in-time decile study on the Global Data Mart (2026-10-16)
 
 **This supersedes the old Bloomberg backtest's 12.8% headline. That backtest used fundamentals with no
