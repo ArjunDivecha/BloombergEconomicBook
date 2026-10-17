@@ -1,3 +1,61 @@
+"""
+=============================================================================
+SCRIPT NAME: backtest_value_signals.py
+=============================================================================
+
+DESCRIPTION:
+    Cap-weighted backtest comparing cheap-half portfolios by standard P/B
+    versus P/EconomicBook, benchmarked against the S&P 500. Fetches monthly
+    price/market-cap data and annual financial data from Bloomberg for Russell
+    1000 constituents, computes Economic Book Value, and runs a rolling
+    backtest selecting the cheapest fraction (default 50%) of securities by
+    each valuation signal.
+
+INPUT FILES:
+    [--pit-membership-csv] (optional):
+        Point-in-time Russell 1000 membership CSV with columns (date, security)
+        for survivorship-bias-free universe construction.
+    Imports from: /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/ebv_pipeline.py
+        (FieldChoice, compute_ebv, resolve_field_map)
+
+OUTPUT FILES:
+    [--out-dir]/security_panel.csv
+        Monthly panel with price, market cap, P/B, EBV metrics per security.
+    [--out-dir]/backtest_timeseries.csv
+        Monthly returns for P/B and P/EconomicBook strategies and SPX benchmark.
+    [--out-dir]/performance_summary.csv
+        Annualized return, vol, Sharpe, and max drawdown for each strategy.
+    [--out-dir]/run_metadata.json
+        Backtest configuration, universe mode, failure count.
+    [--out-dir]/failures.csv
+        Securities that could not be processed.
+    [--out-dir]/field_map.json
+        Resolved Bloomberg field mnemonic mappings.
+    Default --out-dir: outputs_backtest/
+    Full path: /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs_backtest/
+
+VERSION: 1.0
+LAST UPDATED: 2026-06-05
+AUTHOR: Arjun Divecha
+
+DEPENDENCIES:
+    - numpy, pandas, blpapi
+    - Bloomberg Terminal running on Windows VM (Parallels)
+    - ebv_pipeline.py (sibling module)
+
+USAGE:
+    python backtest_value_signals.py [--start-year 2015] [--end-year 2025]
+                                     [--cheap-frac 0.5] [--rd-life 5]
+                                     [--pit-membership-csv <path>]
+                                     [--max-assets 80] [--out-dir outputs_backtest]
+
+NOTES:
+    - Without pit-membership-csv, uses current RIY membership (survivorship bias).
+    - Caches Bloomberg data in [--out-dir]/cache/ for faster re-runs.
+    - Signal is lagged by one month in the backtest to prevent lookahead bias.
+=============================================================================
+"""
+
 from __future__ import annotations
 
 import argparse

@@ -1,3 +1,51 @@
+"""
+=============================================================================
+SCRIPT NAME: ebv_pipeline.py
+=============================================================================
+
+DESCRIPTION:
+    Economic Book Value (EBV) computation pipeline using Bloomberg data.
+    Discovers Bloomberg fields via API search, fetches annual financial data
+    (common equity, repurchases, issuance, R&D, shares outstanding), computes
+    economic book value per share (GAAP book + cumulative net buybacks +
+    R&D capital stock), and produces PB ratio comparisons against Bloomberg's
+    standard P/B.
+
+INPUT FILES:
+    None (data is fetched live from Bloomberg Terminal API via blpapi).
+
+OUTPUT FILES:
+    [--out-dir]/ebv_panel.csv
+        Panel with annual financial data and computed EBV metrics per security.
+    [--out-dir]/ebv_ratio_compare.csv
+        Comparison of Bloomberg P/B and P/EconomicBook across securities.
+    [--out-dir]/field_map.json
+        Resolved Bloomberg field mnemonic mappings for each concept.
+    [--out-dir]/failures.csv
+        List of securities that failed data retrieval.
+    Default --out-dir: outputs/
+    Full path: /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs/
+
+VERSION: 1.0
+LAST UPDATED: 2026-06-05
+AUTHOR: Arjun Divecha
+
+DEPENDENCIES:
+    - numpy, pandas, blpapi
+    - Bloomberg Terminal running on Windows VM (Parallels)
+
+USAGE:
+    python ebv_pipeline.py --securities "AAPL US Equity,MSFT US Equity,GOOGL US Equity"
+                           --start-year 2010 --end-year 2025 --rd-life 5
+                           --out-dir outputs
+
+NOTES:
+    - Requires Bloomberg Terminal to be logged in on the Parallels Windows VM.
+    - Bloomberg session host/port configurable via --host and --port.
+    - R&D capital stock computed with declining-balance amortization over rd-life years.
+=============================================================================
+"""
+
 from __future__ import annotations
 
 import argparse

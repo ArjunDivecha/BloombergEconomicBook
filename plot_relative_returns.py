@@ -1,3 +1,58 @@
+"""
+=============================================================================
+SCRIPT NAME: plot_relative_returns.py
+=============================================================================
+
+DESCRIPTION:
+    Reads a backtest timeseries CSV containing monthly returns for a
+    P/B-based strategy ("pb_ret"), an EconomicBook-based strategy
+    ("eb_ret"), and the SPX index ("spx_ret").  For each strategy it
+    computes the cumulative relative return vs SPX (only on months
+    where both the strategy and SPX have data) and produces a
+    line plot comparing the two.  The plot is saved as a PNG and the
+    file path is printed to stdout.
+
+    Both input and output paths default to files under the
+    outputs_backtest_pit_full_test/ subdirectory and can be
+    overridden via the --input and --output CLI flags.
+
+INPUT FILES:
+    /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs_backtest_pit_full_test/backtest_timeseries.csv
+        CSV with columns: date, pb_ret, eb_ret, spx_ret.
+        Contains monthly backtest returns for the P/B and
+        EconomicBook strategies alongside the SPX benchmark.
+        Path is configurable via the --input CLI argument.
+
+OUTPUT FILES:
+    /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs_backtest_pit_full_test/relative_return_vs_spx.png
+        PNG plot (180 DPI) showing two overlaid line series of
+        cumulative relative return (%) vs SPX, one per strategy.
+        Path is configurable via the --output CLI argument.
+
+VERSION: 1.0
+LAST UPDATED: 2026-06-05
+AUTHOR: Arjun Divecha
+
+DEPENDENCIES:
+    - argparse
+    - matplotlib
+    - pandas
+    - pathlib
+
+USAGE:
+    python plot_relative_returns.py
+    python plot_relative_returns.py --input /path/to/timeseries.csv
+    python plot_relative_returns.py --output /path/to/plot.png
+
+NOTES:
+    - The script requires a Bloomberg EconomicBook backtest output CSV.
+    - Relative returns are computed as (cumulative strategy return /
+      cumulative SPX return) - 1, then multiplied by 100 for percent.
+    - Only months where both the strategy and SPX returns are
+      present are used (dropna on the merged active set).
+=============================================================================
+"""
+
 from __future__ import annotations
 
 import argparse

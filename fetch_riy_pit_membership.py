@@ -1,3 +1,42 @@
+"""
+=============================================================================
+SCRIPT NAME: fetch_riy_pit_membership.py
+=============================================================================
+
+DESCRIPTION:
+    Fetches point-in-time monthly Russell 1000 Index (RIY) membership from
+    Bloomberg using the INDX_MWEIGHT_HIST field with END_DATE_OVERRIDE.
+    Produces a CSV with each (date, security) pair for the entire date range
+    and a summary CSV with member counts per month.
+
+INPUT FILES:
+    None (data is fetched live from Bloomberg Terminal API via blpapi).
+
+OUTPUT FILES:
+    /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs/r1000_pit_membership.csv
+        Point-in-time membership: date, member_code, security for RIY constituents.
+    /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconomicBook/outputs/r1000_pit_membership_summary.csv
+        Summary with member count per month.
+
+VERSION: 1.0
+LAST UPDATED: 2026-06-05
+AUTHOR: Arjun Divecha
+
+DEPENDENCIES:
+    - numpy, pandas, blpapi
+    - Bloomberg Terminal running on Windows VM (Parallels)
+
+USAGE:
+    python fetch_riy_pit_membership.py [--start-year 2010] [--end-year 2025]
+                                       [--out outputs/r1000_pit_membership.csv]
+
+NOTES:
+    - Uses INDX_MWEIGHT_HIST with END_DATE_OVERRIDE for point-in-time accuracy.
+    - Output path configurable with --out flag.
+    - Requires Bloomberg Terminal to be logged in on the Parallels Windows VM.
+=============================================================================
+"""
+
 from __future__ import annotations
 
 import argparse
