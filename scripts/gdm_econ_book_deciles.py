@@ -12,6 +12,8 @@ PURPOSE:
     from the month after it was available.
 
     Signals (each higher = cheaper; a stock needs a positive value to be ranked):
+      ebv_w10_real_to_mkt  Shiller version: the 10-year window with each year restated in today's
+                        dollars by US CPI (economic book v2.2)
       ebv_w10_to_mkt    10-year economic book / market value: common equity + net buybacks and
                         dividends over the trailing 10 fiscal years + capitalised R&D
       ebv_to_mkt        spot economic book / market value: the same with every payout year on file
@@ -54,7 +56,7 @@ OUTPUT FILES (RUN = /Users/arjundivecha/Dropbox/AAA Backup/A Working/BloomEconom
     RUN/summary.json      headline numbers
     RUN/run.log           log (tee'd by the caller)
 
-VERSION: 1.0   LAST UPDATED: 2026-10-16   AUTHOR: Claude (for Arjun Divecha)
+VERSION: 1.1   LAST UPDATED: 2026-10-16 (v1.1: adds the inflation-adjusted Shiller signal ebv_w10_real_to_mkt, economic book v2.2)   AUTHOR: Claude (for Arjun Divecha)
 DEPENDENCIES: pandas, numpy, pyarrow, duckdb, matplotlib, openpyxl (the Growth project's .venv)
 USAGE:
     "/Users/arjundivecha/Dropbox/AAA Backup/A Working/Growth Strategy Research/.venv/bin/python" \
@@ -88,12 +90,13 @@ log = logging.getLogger("econ_book_deciles")
 
 FORM_START, FORM_END = "2000-01", "2026-05"  # vintage survivorship-complete from 2000-01-01
 SIGNALS = {
+    "ebv_w10_real_to_mkt": "Shiller (10-year, inflation-adjusted) economic book / market value",
     "ebv_w10_to_mkt": "10-year economic book / market value",
     "ebv_to_mkt": "Spot economic book / market value (all payout years on file)",
     "fresh_ebv_to_mkt": "Spot economic book from the latest filing (annual or quarterly) / market value",
     "book_to_mkt": "Plain GAAP book / market value (reference)",
 }
-SHORT = {"ebv_w10_to_mkt": "10-yr econ book/mkt", "ebv_to_mkt": "spot econ book/mkt",
+SHORT = {"ebv_w10_real_to_mkt": "Shiller (10-yr real) econ book/mkt", "ebv_w10_to_mkt": "10-yr econ book/mkt", "ebv_to_mkt": "spot econ book/mkt",
          "fresh_ebv_to_mkt": "spot econ book/mkt, latest filing", "book_to_mkt": "plain book/mkt"}
 UNIVERSES = {"exfin": "Russell 3000 ex financials", "all": "Russell 3000, all sectors"}
 W_LABEL = {"ew": "equal-weighted", "vw": "cap-weighted"}
@@ -251,7 +254,7 @@ def cumrel(g: pd.DataFrame, ls: bool = False) -> pd.Series:
 def charts(run: Path, ser: pd.DataFrame, st: pd.DataFrame, yearly: pd.DataFrame) -> None:
     plt.style.use("default")
     cmap = plt.get_cmap("RdYlGn")
-    colors = {"ebv_w10_to_mkt": "#1f4e9c", "ebv_to_mkt": "#2e8b57", "fresh_ebv_to_mkt": "#e8a33d",
+    colors = {"ebv_w10_real_to_mkt": "#7b2d8e", "ebv_w10_to_mkt": "#1f4e9c", "ebv_to_mkt": "#2e8b57", "fresh_ebv_to_mkt": "#e8a33d",
               "book_to_mkt": "#7f7f7f"}
     with PdfPages(run / "charts.pdf") as pdf:
         for u in UNIVERSES:
@@ -263,7 +266,7 @@ def charts(run: Path, ser: pd.DataFrame, st: pd.DataFrame, yearly: pd.DataFrame)
                     t = st[(st.universe == u) & (st.signal == s) & (st.weight == w) & (st.period == "Full 2000-2026")
                            & st.bucket.isin([f"D{i}" for i in range(1, 11)])].set_index("bucket").loc[
                         [f"D{i}" for i in range(1, 11)]]
-                    ax.bar(x + (k - 1.5) * 0.2, t["excess_pa"], 0.2, color=colors[s], label=SHORT[s])
+                    ax.bar(x + (k - 2) * 0.16, t["excess_pa"], 0.16, color=colors[s], label=SHORT[s])
                 ax.axhline(0, color="black", lw=0.7)
                 ax.set_xticks(x, [f"D{i}" for i in range(1, 11)])
                 ax.set_title(f"{W_LABEL[w]}", fontsize=10)
@@ -297,7 +300,7 @@ def charts(run: Path, ser: pd.DataFrame, st: pd.DataFrame, yearly: pd.DataFrame)
                 pdf.savefig(fig)
                 plt.close(fig)
             # decile fan for the headline signal
-            for s in ("ebv_w10_to_mkt", "ebv_to_mkt"):
+            for s in ("ebv_w10_real_to_mkt", "ebv_to_mkt"):
                 fig, ax = plt.subplots(figsize=(11, 6.5))
                 g = ser[(ser.universe == u) & (ser.signal == s) & (ser.weight == "ew")]
                 for i in range(1, 11):
@@ -319,7 +322,7 @@ def charts(run: Path, ser: pd.DataFrame, st: pd.DataFrame, yearly: pd.DataFrame)
             for k, s in enumerate(SIGNALS):
                 y = yearly[(yearly.universe == "exfin") & (yearly.signal == s) & (yearly.weight == w)
                            & (yearly.bucket == "D10")].set_index("year").reindex(yrs)["excess_pct"]
-                ax.bar(x + (k - 1.5) * 0.2, y.values, 0.2, color=colors[s], label=SHORT[s])
+                ax.bar(x + (k - 2) * 0.16, y.values, 0.16, color=colors[s], label=SHORT[s])
             ax.axhline(0, color="black", lw=0.7)
             ax.set_xticks(x, yrs, rotation=70, fontsize=7)
             ax.set_title(f"Cheapest decile, Russell 3000 ex financials, {W_LABEL[w]}: calendar-year return over the universe, %",
