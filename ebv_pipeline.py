@@ -284,22 +284,72 @@ def rd_capital_stock(rd_series: pd.Series, rd_life: int) -> pd.Series:
     return out
 
 
-def compute_ebv(df: pd.DataFrame, f_common: str, f_rep: str, f_iss: str, f_rd: str, rd_life: int) -> pd.DataFrame:
+def compute_ebv(df: pd.DataFrame, f_common: str, f_rep: str, f_iss: str, f_rd: str,
+                config: EBVConfig, f_goodwill: str = None, f_intang: str = None, f_div: str = None) -> pd.DataFrame:
+    """Compute Economic Book Value with configurable variants."""
     out = df.copy()
 
+    # Buyback/issuance normalization
     rep = out[f_rep].astype(float)
     iss = out[f_iss].astype(float)
     out["REP_PURCHASE_POS"] = np.where(rep < 0, -rep, rep)
     out["ISS_SALE_POS"] = np.where(iss < 0, -iss, iss)
 
-    out["NET_BUYBACKS"] = out["REP_PURCHASE_POS"] - out["ISS_SALE_POS"]
-    out["CUM_NET_BUYBACKS"] = out["NET_BUYBACKS"].cumsum()
+    if config.include_buybacks:
+        out["NET_BUYBACKS"] = out["REP_PURCHASE_POS"] - out["ISS_SALE_POS"]
+        out["CUM_NET_BUYBACKS"] = out["NET_BUYBACKS"].cumsum()
+    else:
+        out["NET_BUYBACKS"] = 0.0
+        out["CUM_NET_BUYBACKS"] = 0.0
 
+    # Dividends adjustment
+    if config.adjust_for_dividends and f_div is not None:
+        div = out[f_div].astype(float).fillna(0.0)
+        out["DIVIDENDS"] = div
+        out["NET_PAYOUT"] = out["NET_BUYBACKS"] + out["DIVIDENDS"]
+        out["CUM_NET_PAYOUT"] = out["NET_PAYOUT"].cumsum()
+    else:
+        out["DIVIDENDS"] = 0.0
+        out["NET_PAYOUT"] = out["NET_BUYBACKS"]
+        out["CUM_NET_PAYOUT"] = out["CUM_NET_BUYBACKS"]
+
+    # R&D capital stock with optional amortization method
     out["RD"] = out[f_rd].astype(float).fillna(0.0)
-    out["RD_CAPITAL_STOCK"] = rd_capital_stock(out["RD"], rd_life=rd_life)
+    out["RD_CAPITAL_STOCK"] = rd_capital_stock(
+        out["RD"],
+        rd_life=config.rd_life,
+        amortization_method=config.amortization_method,
+        declining_balance_rate=config.declining_balance_rate
+    )
 
+    # Intangibles adjustment (goodwill subtraction)
+    if config.include_intangibles_adjustment and f_goodwill is not None:
+        goodwill = out[f_goodwill].astype(float).fillna(0.0)
+        intang = out[f_intang].astype(float).fillna(0.0) if f_intang else 0.0
+        out["GOODWILL"] = goodwill
+        out["ACQUIRED_INTANGIBLES"] = intang
+
+        if config.intangibles_subtract_method == "goodwill_only":
+            out["INTANGIBLES_ADJUSTMENT"] = goodwill
+        else:  # "full"
+            out["INTANGIBLES_ADJUSTMENT"] = goodwill + intang
+    else:
+        out["GOODWILL"] = 0.0
+        out["ACQUIRED_INTANGIBLES"] = 0.0
+        out["INTANGIBLES_ADJUSTMENT"] = 0.0
+
+    # Core EBV calculation
     out["COMMON_EQUITY"] = out[f_common].astype(float)
-    out["ECON_BOOK_VALUE"] = out["COMMON_EQUITY"] + out["CUM_NET_BUYBACKS"] + out["RD_CAPITAL_STOCK"]
+    out["ECON_BOOK_VALUE"] = (
+        out["COMMON_EQUITY"]
+        + out["CUM_NET_PAYOUT"]
+        + out["RD_CAPITAL_STOCK"]
+        - out["INTANGIBLES_ADJUSTMENT"]
+    )
+
+    # Add quality flags
+    out["q_missing_equity"] = np.where(out["COMMON_EQUITY"].isna(), 1, 0).astype(int)
+    out["q_missing_rd"] = np.where(out["RD"] == 0.0, 1, 0).astype(int)  # Treat zero as missing flag for R&D-intensive firms
 
     return out
 
@@ -424,20 +474,25 @@ def run_pipeline(
     securities: List[str],
     start_year: int,
     end_year: int,
-    rd_life: int,
+    config: EBVConfig,
     host: str,
     port: int,
     out_dir: Path,
 ) -> None:
+    """Run EBV pipeline with customizable configuration."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
     session = start_session(host, port)
     try:
-        field_map = resolve_field_map(session)
+        field_map = resolve_field_map(session, config)
 
         summaries: List[Dict[str, float]] = []
         panel_rows: List[pd.DataFrame] = []
         failures: List[Dict[str, str]] = []
+
+        print(f"EBV Configuration: rd_life={config.rd_life}, amort={config.amortization_method}")
+        print(f"  include_buybacks={config.include_buybacks}, adj_dividends={config.adjust_for_dividends}")
+        print(f"  intangibles_adj={config.include_intangibles_adjustment}")
 
         for sec in securities:
             try:
@@ -447,7 +502,7 @@ def run_pipeline(
                     field_map=field_map,
                     start_year=start_year,
                     end_year=end_year,
-                    rd_life=rd_life,
+                    config=config,
                 )
                 sec_panel = ebv.reset_index().copy()
                 sec_panel.insert(0, "security", sec)
@@ -476,6 +531,25 @@ def run_pipeline(
 
         pd.DataFrame(failures).to_csv(out_dir / "failures.csv", index=False)
 
+        # Write run metadata
+        meta = {
+            "start_year": start_year,
+            "end_year": end_year,
+            "config": asdict(config),
+            "securities_processed": len(summaries),
+            "failures": len(failures),
+            "timestamp": dt.datetime.utcnow().isoformat() + "Z",
+        }
+        with (out_dir / "run_metadata.json").open("w") as f:
+            json.dump(meta, f, indent=2)
+
+        # Write diagnostics summary if panel exists
+        if not panel.empty:
+            diag = _create_diagnostics_summary(panel)
+            with (out_dir / "diagnostics.json").open("w") as f:
+                json.dump(diag, f, indent=2)
+            print(f"Diagnostics written to: {out_dir / 'diagnostics.json'}")
+
         print("\nField map:")
         for k, v in field_map.items():
             print(f"  {k:>14}: {v.mnemonic} ({v.source}) - {v.description}")
@@ -490,12 +564,53 @@ def run_pipeline(
         session.stop()
 
 
+def _create_diagnostics_summary(panel: pd.DataFrame) -> Dict:
+    """Create diagnostics summary from panel data."""
+    out = {
+        "panel_stats": {
+            "total_rows": int(len(panel)),
+            "unique_securities": int(panel["security"].nunique()),
+        },
+    }
+
+    # Coverage stats per component
+    for col in ["COMMON_EQUITY", "RD", "ECON_BOOK_VALUE"]:
+        if col in panel.columns:
+            out["coverage"] = out.get("coverage", {})
+            non_null_count = panel[col].notna().sum()
+            out["coverage"][col] = float(non_null_count / len(panel))
+
+    # Negative book stats
+    if "ECON_BOOK_VALUE" in panel.columns:
+        neg_mask = panel["ECON_BOOK_VALUE"] < 0
+        out["negative_book_stats"] = {
+            "count": int(neg_mask.sum()),
+            "percentage": float(neg_mask.sum() / len(panel)) if len(panel) > 0 else 0.0,
+        }
+
+    # Quality flags
+    flag_cols = [c for c in panel.columns if c.startswith("q_")]
+    if flag_cols:
+        out["quality_flags"] = {col: int(panel[col].sum()) for col in flag_cols}
+
+    return out
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Economic Book Value pipeline with Bloomberg field discovery and PB comparison")
     p.add_argument("--securities", type=str, default="AAPL US Equity,MSFT US Equity,GOOGL US Equity")
     p.add_argument("--start-year", type=int, default=2010)
     p.add_argument("--end-year", type=int, default=2025)
-    p.add_argument("--rd-life", type=int, default=5)
+    p.add_argument("--rd-life", type=int, default=5, help="R&D capitalization life in years")
+    p.add_argument("--amortization-method", type=str, default="straight_line",
+                   choices=["straight_line", "declining_balance"], help="R&D amortization method")
+    p.add_argument("--declining-balance-rate", type=float, default=2.0,
+                   help="Declining balance rate (2.0=200%DB)")
+    p.add_argument("--no-buybacks", action="store_true", help="Exclude buyback adjustment")
+    p.add_argument("--adjust-dividends", action="store_true", help="Include dividends in net payout")
+    p.add_argument("--intangibles-adj", action="store_true", help="Subtract goodwill/intangibles from EBV")
+    p.add_argument("--intangibles-method", type=str, default="full",
+                   choices=["full", "goodwill_only"], help="Intangibles adjustment method")
     p.add_argument("--host", type=str, default=DEFAULT_HOST)
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     p.add_argument("--out-dir", type=str, default="outputs")
